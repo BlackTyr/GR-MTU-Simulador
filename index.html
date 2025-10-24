@@ -1,0 +1,2889 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GR/MTU Simulación de Tanques de Diesel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Estilos generales optimizados */
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #0056b3;
+            --danger-color: #ff4444;
+            --success-color: #32CD32;
+            --warning-color: #FFA500;
+            --text-color: #a0a0a0;
+            --bg-color: #000000;
+            --container-bg: #2d2d2d;
+            --section-bg: #3d3d3d;
+            --input-bg: #1e1e1e;
+            --border-color: #555;
+        }
+
+        .light-mode {
+            --text-color: #333;
+            --bg-color: #f5f5f5;
+            --container-bg: #ffffff;
+            --section-bg: #ffffff;
+            --input-bg: #f9f9f9;
+            --border-color: #ccc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .config-title {
+            text-align: center;
+            margin: 40px 0 25px 0;
+            padding: 0;
+        }
+
+        .config-title h2 {
+            color: var(--primary-color);
+            font-size: 24px;
+            font-weight: bold;
+            margin: 0;
+            padding: 0;
+        }
+
+        .theme-switch-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 15px 0;
+            gap: 10px;
+        }
+
+        .theme-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .theme-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #555;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--primary-color);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        #theme-label {
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 40px;
+        }
+
+        .tank-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .tank-visual {
+            background-color: #f0f0f0;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 2px solid var(--primary-color);
+        }
+
+        .light-mode .tank-visual {
+            background-color: #ffffff;
+            border: 2px solid var(--secondary-color);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .tank-visual:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        .tank-label {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            text-align: center;
+        }
+
+        .tank-container {
+            width: 100%;
+            height: 300px;
+            background-color: #ffffff;
+            border: 2px solid var(--primary-color);
+            border-radius: 20px;
+            box-shadow: 0 7px 14px rgba(0, 100, 1000, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tank-level {
+            width: 100%;
+            position: absolute;
+            bottom: 0;
+            background-color: var(--success-color);
+            transition: height 0.5s ease, background-color 0.5s ease;
+        }
+
+        .tank-level.consuming {
+            animation: consumingAnimation 2.5s infinite;
+        }
+
+        .tank-level.stopped {
+            background-color: var(--warning-color);
+        }
+
+        .tank-level.critical {
+            animation: blinkCritical 1s infinite;
+        }
+
+        @keyframes consumingAnimation {
+            0% { background-color: var(--success-color); }
+            50% { background-color: #006400; }
+            100% { background-color: #66FF00; }
+        }
+
+        @keyframes blinkCritical {
+            0% { background-color: var(--danger-color); }
+            50% { background-color: #B22222; }
+            100% { background-color: var(--danger-color); }
+        }
+
+        .tank-info {
+            margin-top: 20px;
+            font-size: 18px;
+            color: #000000;
+            font-family: 'Montserrat', 'Helvetica Neue', sans-serif;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .light-mode .tank-info {
+            color: #333;
+        }
+
+        .percentage-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            font-weight: bold;
+            color: #000000;
+            z-index: 1;
+            background-color: rgba(255, 255, 255, 0);
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+
+        .tank-controls {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .light-mode .tank-controls {
+            background-color: #e9ecef;
+        }
+
+        .tank-controls-header {
+            padding: 12px 15px;
+            background-color: var(--primary-color);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+            border-radius: 8px;
+        }
+
+        .tank-controls-header:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .tank-controls-icon {
+            transition: transform 0.3s ease;
+        }
+
+        .tank-controls-icon.rotated {
+            transform: rotate(180deg);
+        }
+
+        .tank-controls-content {
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+        }
+
+        .tank-controls-content.active {
+            padding: 15px;
+            max-height: 1000px;
+        }
+
+        .tank-input-group {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .tank-input-group input {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 14px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .tank-button {
+            padding: 8px 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s ease;
+            width: auto;
+            min-width: 120px;
+            text-align: center;
+            align-self: flex-start;
+        }
+
+        .tank-button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .tank-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: var(--primary-color);
+            color: white;
+            transition: background-color 0.3s ease;
+        }
+
+        .controls button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .controls button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .log-container {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: var(--container-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            max-height: 300px;
+            overflow-y: auto;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .light-mode .log-container {
+            background-color: #ffffff;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+
+        .log-container h2 {
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .log-controls {
+            margin-bottom: 10px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .log-controls button {
+            padding: 8px 16px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s ease;
+        }
+
+        .log-controls button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        #log-output {
+            background-color: #3d3d3d;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin: 0;
+            transition: background-color 0.3s ease;
+        }
+
+        .light-mode #log-output {
+            background-color: #f9f9f9;
+        }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background-color: var(--danger-color);
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            display: none;
+            animation: slideIn 0.5s ease;
+            z-index: 1000;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+            }
+            to {
+                transform: translateX(0);
+            }
+        }
+
+        .config-accordion {
+            margin: 20px 0;
+        }
+
+        .accordion-item {
+            background-color: var(--container-bg);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .light-mode .accordion-item {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+        }
+
+        .accordion-header {
+            padding: 20px 25px;
+            background-color: var(--section-bg);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.3s ease;
+        }
+
+        .light-mode .accordion-header {
+            background-color: #f8f9fa;
+        }
+
+        .accordion-header:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .accordion-header:hover h3 {
+            color: white;
+        }
+
+        .accordion-header h3 {
+            margin: 0;
+            color: var(--primary-color);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .accordion-icon {
+            transition: transform 0.3s ease;
+            font-size: 18px;
+            color: var(--primary-color);
+        }
+
+        .accordion-header:hover .accordion-icon {
+            color: white;
+        }
+
+        .accordion-icon.rotated {
+            transform: rotate(180deg);
+        }
+
+        .accordion-content {
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+            background-color: var(--section-bg);
+        }
+
+        .light-mode .accordion-content {
+            background-color: #ffffff;
+        }
+
+        .accordion-content.active {
+            padding: 25px;
+            max-height: 5000px;
+        }
+
+        .accordion-item.active {
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .save-title-container {
+            position: sticky;
+            bottom: 0;
+            background-color: var(--container-bg);
+            padding: 20px;
+            border-bottom: 2px solid var(--primary-color);
+            text-align: center;
+            z-index: 100;
+            margin-top: 20px;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .save-config-container {
+            position: sticky;
+            bottom: 0;
+            background-color: var(--container-bg);
+            padding: 20px;
+            border-top: 2px solid var(--primary-color);
+            text-align: center;
+            z-index: 100;
+            margin-top: 20px;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .light-mode .save-config-container {
+            background-color: #ffffff;
+        }
+
+        .config-section-button {
+            padding: 12px 24px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+            margin-top: 15px;
+        }
+
+        .config-section-button:hover {
+            background-color: var(--secondary-color);
+        }
+
+        #guardar-config-global {
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .save-status {
+            margin-top: 10px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .save-status.show {
+            opacity: 1;
+        }
+
+        .save-status.success {
+            color: var(--success-color);
+        }
+
+        .save-status.error {
+            color: var(--danger-color);
+        }
+
+        .config-section {
+            margin-bottom: 35px;
+            padding: 25px;
+            background-color: var(--section-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: background-color 0.3s ease;
+        }
+
+        .light-mode .config-section {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+        }
+
+        .accordion-content .config-section {
+            margin-bottom: 0;
+            padding: 0;
+            background-color: transparent;
+            box-shadow: none;
+        }
+
+        .accordion-content .config-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .config-section h3 {
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .config-columns {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .config-columns div {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .config-section label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #ffffff;
+            font-size: 16px;
+        }
+
+        .light-mode .config-section label {
+            color: #333;
+        }
+
+        .config-section input, .config-section select {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            font-size: 14px;
+            background-color: var(--input-bg);
+            color: #ffffff;
+            transition: border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .light-mode .config-section input, .light-mode .config-section select {
+            background-color: #f9f9f9;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        .config-section input:focus, .config-section select:focus {
+            border-color: var(--primary-color);
+            outline: none;
+        }
+
+        .tanks-two-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .tank-checkbox {
+            display: flex;
+            align-items: center;
+            background-color: #4d4d4d;
+            padding: 8px 12px;
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+
+        .light-mode .tank-checkbox {
+            background-color: #f0f0f0;
+        }
+
+        .tank-checkbox:hover {
+            background-color: #5d5d5d;
+        }
+
+        .light-mode .tank-checkbox:hover {
+            background-color: #e0e0e0;
+        }
+
+        .tank-checkbox input {
+            margin-right: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            .tanks-two-columns {
+                grid-template-columns: 1fr;
+            }
+            
+            .accordion-header {
+                padding: 15px 20px;
+            }
+            
+            .accordion-header h3 {
+                font-size: 18px;
+            }
+            
+            .accordion-content.active {
+                padding: 20px;
+            }
+            
+            .config-section {
+                padding: 15px;
+            }
+            
+            .tank-controls-header {
+                padding: 10px 12px;
+                font-size: 14px;
+            }
+            
+            .tank-controls-content.active {
+                padding: 10px;
+            }
+        }
+
+        .total-container {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: var(--container-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .light-mode .total-container {
+            background-color: #ffffff;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+
+        .total-container h2 {
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            text-align: center;
+        }
+
+        .total-data {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            text-align: center;
+        }
+
+        .total-data div {
+            background-color: #3d3d3d;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+        }
+
+        .light-mode .total-data div {
+            background-color: #f9f9f9;
+        }
+
+        .total-data strong {
+            color: var(--primary-color);
+        }
+
+        .distribucion-pipa-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .pipa-input-group {
+            display: flex;
+            flex-direction: column;
+            max-width: 300px;
+        }
+
+        .pipa-input-group label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #ffffff;
+            font-size: 16px;
+        }
+
+        .light-mode .pipa-input-group label {
+            color: #333;
+        }
+
+        .pipa-checkboxes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .pipa-checkbox-col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tank-distribution-integrated {
+            display: flex;
+            align-items: center;
+            background-color: #4d4d4d;
+            padding: 12px 15px;
+            border-radius: 8px;
+            transition: background-color 0.3s ease;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .light-mode .tank-distribution-integrated {
+            background-color: #f0f0f0;
+        }
+
+        .tank-distribution-integrated:hover {
+            background-color: #5d5d5d;
+        }
+
+        .light-mode .tank-distribution-integrated:hover {
+            background-color: #e0e0e0;
+        }
+
+        .tank-distribution-integrated .checkbox-container {
+            display: flex;
+            align-items: center;
+            min-width: 80px;
+        }
+
+        .tank-distribution-integrated .checkbox-container input {
+            margin-right: 8px;
+        }
+
+        .tank-distribution-integrated .input-container {
+            display: flex;
+            align-items: center;
+            flex-grow: 1;
+        }
+
+        .tank-distribution-integrated .input-container label {
+            margin-right: 10px;
+            min-width: 50px;
+            font-weight: bold;
+        }
+
+        .tank-distribution-integrated .input-container input {
+            width: 120px;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--input-bg);
+            color: #ffffff;
+            font-size: 14px;
+        }
+
+        .light-mode .tank-distribution-integrated .input-container input {
+            background-color: #ffffff;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        #distribuir-pipa {
+            padding: 12px 24px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+            align-self: flex-start;
+            margin-top: 10px;
+        }
+
+        #distribuir-pipa:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .distribucion-proporcional {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #4d4d4d;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .light-mode .distribucion-proporcional {
+            background-color: #f0f0f0;
+        }
+
+        .distribucion-proporcional h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: var(--primary-color);
+        }
+
+        .distribucion-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #666;
+        }
+
+        .light-mode .distribucion-item {
+            border-bottom: 1px solid #ddd;
+        }
+
+        .distribucion-item:last-child {
+            border-bottom: none;
+        }
+
+        .distribucion-manual {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #4d4d4d;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .light-mode .distribucion-manual {
+            background-color: #f0f0f0;
+        }
+
+        .distribucion-manual h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: var(--primary-color);
+        }
+
+        .distribucion-total {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #666;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .light-mode .distribucion-total {
+            border-top: 1px solid #ddd;
+        }
+
+        .advertencia {
+            color: #ff6b6b;
+            font-weight: bold;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+
+        .excedido {
+            color: var(--danger-color);
+            background-color: rgba(255, 68, 68, 0.1);
+            padding: 3px 6px;
+            border-radius: 3px;
+        }
+
+        .dentro-limite {
+            color: #4CAF50;
+        }
+
+        .pichancha-section {
+            margin-bottom: 35px;
+            padding: 25px;
+            background-color: var(--section-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .light-mode .pichancha-section {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+        }
+
+        .pichancha-section h3 {
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .pichancha-input-group {
+            display: flex;
+            flex-direction: column;
+            max-width: 300px;
+            margin-bottom: 20px;
+        }
+
+        .pichancha-input-group label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #ffffff;
+            font-size: 16px;
+        }
+
+        .light-mode .pichancha-input-group label {
+            color: #333;
+        }
+
+        .pichancha-input-group input {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            font-size: 14px;
+            background-color: var(--input-bg);
+            color: #ffffff;
+            transition: border-color 0.3s ease;
+        }
+
+        .light-mode .pichancha-input-group input {
+            background-color: #f9f9f9;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        .pichancha-input-group input:focus {
+            border-color: #ff6b6b;
+            outline: none;
+        }
+
+        .pichancha-toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .pichancha-toggle {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .pichancha-toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .pichancha-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #555;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .pichancha-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .pichancha-slider {
+            background-color: #ff6b6b;
+        }
+
+        input:checked + .pichancha-slider:before {
+            transform: translateX(26px);
+        }
+
+        .pichancha-info {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .pichancha-status {
+            font-weight: bold;
+            padding: 8px 12px;
+            border-radius: 5px;
+            text-align: center;
+            transition: background-color 0.3s ease;
+        }
+
+        .pichancha-status.activo {
+            background-color: rgba(255, 107, 107, 0.2);
+            color: #ff6b6b;
+            border: 1px solid #ff6b6b;
+        }
+
+        .pichancha-status.inactivo {
+            background-color: rgba(76, 175, 80, 0.2);
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+        }
+
+        .pichancha-descripcion {
+            font-size: 14px;
+            color: #cccccc;
+            margin-top: 5px;
+        }
+
+        .light-mode .pichancha-descripcion {
+            color: #666;
+        }
+
+        .consumos-section {
+            margin-bottom: 35px;
+            padding: 25px;
+            background-color: var(--section-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .light-mode .consumos-section {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+        }
+
+        .consumos-section h3 {
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .consumos-input-group {
+            display: flex;
+            flex-direction: column;
+            max-width: 100%;
+        }
+
+        .consumos-input-group label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #ffffff;
+            font-size: 16px;
+        }
+
+        .light-mode .consumos-input-group label {
+            color: #333;
+        }
+
+        .consumos-input-group input {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            font-size: 14px;
+            background-color: var(--input-bg);
+            color: #ffffff;
+            transition: border-color 0.3s ease;
+        }
+
+        .light-mode .consumos-input-group input {
+            background-color: #f9f9f9;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        .consumos-input-group input:focus {
+            border-color: #28a745;
+            outline: none;
+        }
+
+        .consumos-descripcion {
+            font-size: 14px;
+            color: #cccccc;
+            margin-top: 5px;
+        }
+
+        .light-mode .consumos-descripcion {
+            color: #666;
+        }
+
+        .consumos-individuales {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #4d4d4d;
+            border-radius: 8px;
+        }
+
+        .light-mode .consumos-individuales {
+            background-color: #f8f9fa;
+        }
+
+        .consumo-item {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            background-color: #5d5d5d;
+            border-radius: 5px;
+            text-align: center;
+        }
+
+        .light-mode .consumo-item {
+            background-color: #e9ecef;
+        }
+
+        .consumo-item label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .consumo-item input {
+            padding: 8px;
+            border: 1px solid #666;
+            border-radius: 4px;
+            text-align: center;
+            background-color: var(--input-bg);
+            color: #ffffff;
+        }
+
+        .light-mode .consumo-item input {
+            background-color: #ffffff;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        .capacidades-section {
+            margin-bottom: 35px;
+            padding: 25px;
+            background-color: var(--section-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .light-mode .capacidades-section {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+        }
+
+        .capacidades-section h3 {
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .capacidades-descripcion {
+            font-size: 14px;
+            color: #cccccc;
+            margin-bottom: 15px;
+        }
+
+        .light-mode .capacidades-descripcion {
+            color: #666;
+        }
+
+        .capacidades-individuales {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #4d4d4d;
+            border-radius: 8px;
+        }
+
+        .light-mode .capacidades-individuales {
+            background-color: #f8f9fa;
+        }
+
+        .capacidad-item {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            background-color: #5d5d5d;
+            border-radius: 5px;
+            text-align: center;
+        }
+
+        .light-mode .capacidad-item {
+            background-color: #e9ecef;
+        }
+
+        .capacidad-item label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .capacidad-item input {
+            padding: 8px;
+            border: 1px solid #666;
+            border-radius: 4px;
+            text-align: center;
+            background-color: var(--input-bg);
+            color: #ffffff;
+        }
+
+        .light-mode .capacidad-item input {
+            background-color: #ffffff;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+
+        @media (max-width: 768px) {
+            .pipa-checkboxes {
+                grid-template-columns: 1fr;
+            }
+            
+            .pipa-input-group {
+                max-width: 100%;
+            }
+            
+            .tank-distribution-integrated {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .tank-distribution-integrated .input-container {
+                width: 100%;
+            }
+            
+            .tank-distribution-integrated .input-container input {
+                width: 100%;
+            }
+            
+            .pichancha-toggle-container {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .consumos-individuales {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .capacidades-individuales {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Simulación de Tanques de Diesel</h1>
+    
+    <!-- Interruptor de modo oscuro/claro -->
+    <div class="theme-switch-container">
+        <label class="theme-switch">
+            <input type="checkbox" id="theme-toggle">
+            <span class="slider round"></span>
+        </label>
+        <span id="theme-label">Modo Oscuro</span>
+    </div>
+
+    <!-- Título de Configuración Personalizada -->
+    <div class="config-title">
+      <div class="save-title-container">
+        <h2>Configuración Personalizada</h2>
+      </div>
+    </div>
+
+    <!-- CONTENEDOR DE CONFIGURACIÓN DESPLEGABLE -->
+    <div class="config-accordion" id="config-accordion">
+        
+        <!-- Sección de Distribución de Pipa -->
+        <div class="accordion-item" id="accordion-pipa">
+            <div class="accordion-header">
+                <h3><i class="fas fa-truck-moving" style="margin-right: 10px;"></i>Distribución de Pipa</h3>
+                <span class="accordion-icon"><i class="fas fa-chevron-down"></i></span>
+            </div>
+            <div class="accordion-content">
+                <div class="config-section">
+                    <div class="distribucion-pipa-container">
+                        <!-- Input de litros -->
+                        <div class="pipa-input-group">
+                            <label for="pipa-total">Total de litros en pipa:</label>
+                            <input type="number" id="pipa-total" name="pipa-total" value="20000" placeholder="Ej: 20000">
+                            <small>Este es el límite máximo que puedes distribuir</small>
+                        </div>
+                        
+                        <!-- Contenedor integrado para selección y distribución -->
+                        <div class="seleccion-tanques-integrada">
+                            <h4>Seleccionar tanques destino y definir distribución:</h4>
+                            <div class="pipa-checkboxes">
+                                <!-- Columna izquierda -->
+                                <div class="pipa-checkbox-col">
+                                    <!-- GR 1 Integrado -->
+                                    <div class="tank-distribution-integrated">
+                                        <div class="checkbox-container">
+                                            <input type="checkbox" id="tanque-gr1" checked>
+                                            <label for="tanque-gr1">GR 1</label>
+                                        </div>
+                                        <div class="input-container">
+                                            <label for="dist-gr1">Litros:</label>
+                                            <input type="number" id="dist-gr1" placeholder="Litros" min="0">
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- GR 3 Integrado -->
+                                    <div class="tank-distribution-integrated">
+                                        <div class="checkbox-container">
+                                            <input type="checkbox" id="tanque-gr3" checked>
+                                            <label for="tanque-gr3">GR 3</label>
+                                        </div>
+                                        <div class="input-container">
+                                            <label for="dist-gr3">Litros:</label>
+                                            <input type="number" id="dist-gr3" placeholder="Litros" min="0">
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- GR 5 Integrado -->
+                                    <div class="tank-distribution-integrated">
+                                        <div class="checkbox-container">
+                                            <input type="checkbox" id="tanque-gr5" checked>
+                                            <label for="tanque-gr5">GR 5</label>
+                                        </div>
+                                        <div class="input-container">
+                                            <label for="dist-gr5">Litros:</label>
+                                            <input type="number" id="dist-gr5" placeholder="Litros" min="0">
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Columna derecha -->
+                                <div class="pipa-checkbox-col">
+                                    <!-- GR 2 Integrado -->
+                                    <div class="tank-distribution-integrated">
+                                        <div class="checkbox-container">
+                                            <input type="checkbox" id="tanque-gr2" checked>
+                                            <label for="tanque-gr2">GR 2</label>
+                                        </div>
+                                        <div class="input-container">
+                                            <label for="dist-gr2">Litros:</label>
+                                            <input type="number" id="dist-gr2" placeholder="Litros" min="0">
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- GR 4 Integrado -->
+                                    <div class="tank-distribution-integrated">
+                                        <div class="checkbox-container">
+                                            <input type="checkbox" id="tanque-gr4" checked>
+                                            <label for="tanque-gr4">GR 4</label>
+                                        </div>
+                                        <div class="input-container">
+                                            <label for="dist-gr4">Litros:</label>
+                                            <input type="number" id="dist-gr4" placeholder="Litros" min="0">
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- GR 6 Integrado -->
+                                    <div class="tank-distribution-integrated">
+                                        <div class="checkbox-container">
+                                            <input type="checkbox" id="tanque-gr6" checked>
+                                            <label for="tanque-gr6">GR 6</label>
+                                        </div>
+                                        <div class="input-container">
+                                            <label for="dist-gr6">Litros:</label>
+                                            <input type="number" id="dist-gr6" placeholder="Litros" min="0">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Opciones de distribución -->
+                        <div style="margin: 15px 0;">
+                            <input type="checkbox" id="distribucion-proporcional">
+                            <label for="distribucion-proporcional">Distribuir proporcionalmente según capacidad disponible</label>
+                        </div>
+                        
+                        <div style="margin: 15px 0;">
+                            <input type="checkbox" id="distribucion-manual" checked>
+                            <label for="distribucion-manual">Usar distribución manual (valores ingresados)</label>
+                        </div>
+                        
+                        <!-- Vista previa de distribución proporcional -->
+                        <div class="distribucion-proporcional" id="vista-previa-distribucion">
+                            <h4>Vista previa de distribución proporcional:</h4>
+                        </div>
+                        
+                        <!-- Vista previa de distribución manual -->
+                        <div class="distribucion-manual" id="vista-previa-manual">
+                            <h4>Vista previa de distribución manual:</h4>
+                            <div id="detalles-distribucion-manual"></div>
+                            <div class="distribucion-total">
+                                <span>Total a distribuir:</span>
+                                <span id="total-manual" class="dentro-limite">0 L</span>
+                            </div>
+                            <div class="distribucion-total">
+                                <span>Límite de pipa:</span>
+                                <span id="limite-pipa">20,000 L</span>
+                            </div>
+                            <div id="advertencia-manual" class="advertencia"></div>
+                        </div>
+                        
+                        <!-- Botón de distribución -->
+                        <button type="button" id="distribuir-pipa" class="config-section-button">
+                            <i class="fas fa-distribute-spacing-vertical" style="margin-right: 8px;"></i>
+                            Distribuir Pipa
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección: Pichancha -->
+        <div class="accordion-item" id="accordion-pichancha">
+            <div class="accordion-header">
+                <h3><i class="fas fa-oil-can" style="margin-right: 10px;"></i>Pichancha (Tubo de Succión)</h3>
+                <span class="accordion-icon"><i class="fas fa-chevron-down"></i></span>
+            </div>
+            <div class="accordion-content">
+                <div class="pichancha-section">
+                    <!-- Input para configurar los litros de pichancha -->
+                    <div class="pichancha-input-group">
+                        <label for="pichancha-litros">Litros a restar por pichancha:</label>
+                        <input type="number" id="pichancha-litros" name="pichancha-litros" value="2500" min="0" placeholder="Ej: 2500">
+                        <small>Puedes modificar este valor según sea necesario</small>
+                    </div>
+                    
+                    <!-- Toggle para activar/desactivar pichancha -->
+                    <div class="pichancha-toggle-container">
+                        <label class="pichancha-toggle">
+                            <input type="checkbox" id="pichancha-toggle">
+                            <span class="pichancha-slider round"></span>
+                        </label>
+                        <div class="pichancha-info">
+                            <div id="pichancha-status" class="pichancha-status inactivo">
+                                Pichancha: INACTIVA
+                            </div>
+                            <div class="pichancha-descripcion">
+                                Al activar: Se restarán <span id="pichancha-valor-actual">2,500</span> litros de todos los tanques para simular el espacio de tubo de succión<br>
+                                Al desactivar: Se restaurarán los niveles originales de los tanques
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección: Consumos por Hora -->
+        <div class="accordion-item" id="accordion-consumos">
+            <div class="accordion-header">
+                <h3><i class="fas fa-gas-pump" style="margin-right: 10px;"></i>Consumos por Hora</h3>
+                <span class="accordion-icon"><i class="fas fa-chevron-down"></i></span>
+            </div>
+            <div class="accordion-content">
+                <div class="consumos-section">
+                    <div class="consumos-descripcion">
+                        Define el consumo horario de cada tanque en litros por hora:
+                    </div>
+
+                    <!-- Mostrar consumos individuales para mejor control -->
+                    <div class="consumos-individuales">
+                        <div class="consumo-item">
+                            <label for="consumo-gr1">GR 1:</label>
+                            <input type="number" id="consumo-gr1" value="140" min="0" step="1">
+                        </div>
+                        <div class="consumo-item">
+                            <label for="consumo-gr2">GR 2:</label>
+                            <input type="number" id="consumo-gr2" value="140" min="0" step="1">
+                        </div>
+                        <div class="consumo-item">
+                            <label for="consumo-gr3">GR 3:</label>
+                            <input type="number" id="consumo-gr3" value="140" min="0" step="1">
+                        </div>
+                        <div class="consumo-item">
+                            <label for="consumo-gr4">GR 4:</label>
+                            <input type="number" id="consumo-gr4" value="140" min="0" step="1">
+                        </div>
+                        <div class="consumo-item">
+                            <label for="consumo-gr5">GR 5:</label>
+                            <input type="number" id="consumo-gr5" value="140" min="0" step="1">
+                        </div>
+                        <div class="consumo-item">
+                            <label for="consumo-gr6">GR 6:</label>
+                            <input type="number" id="consumo-gr6" value="140" min="0" step="1">
+                        </div>
+                    </div>
+
+                    <button type="button" id="actualizar-consumos" class="config-section-button">
+                        <i class="fas fa-sync-alt" style="margin-right: 8px;"></i>
+                        Actualizar Consumos
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección: Capacidad de los Tanques -->
+        <div class="accordion-item" id="accordion-capacidades">
+            <div class="accordion-header">
+                <h3><i class="fas fa-expand-arrows-alt" style="margin-right: 10px;"></i>Capacidad de los Tanques</h3>
+                <span class="accordion-icon"><i class="fas fa-chevron-down"></i></span>
+            </div>
+            <div class="accordion-content">
+                <div class="capacidades-section">
+                    <div class="capacidades-descripcion">
+                        Define la capacidad máxima de cada tanque en litros:
+                    </div>
+
+                    <!-- Mostrar capacidades individuales para mejor control -->
+                    <div class="capacidades-individuales">
+                        <div class="capacidad-item">
+                            <label for="capacidad-gr1">GR 1:</label>
+                            <input type="number" id="capacidad-gr1" value="27000" min="0" step="1">
+                        </div>
+                        <div class="capacidad-item">
+                            <label for="capacidad-gr2">GR 2:</label>
+                            <input type="number" id="capacidad-gr2" value="27000" min="0" step="1">
+                        </div>
+                        <div class="capacidad-item">
+                            <label for="capacidad-gr3">GR 3:</label>
+                            <input type="number" id="capacidad-gr3" value="27000" min="0" step="1">
+                        </div>
+                        <div class="capacidad-item">
+                            <label for="capacidad-gr4">GR 4:</label>
+                            <input type="number" id="capacidad-gr4" value="27000" min="0" step="1">
+                        </div>
+                        <div class="capacidad-item">
+                            <label for="capacidad-gr5">GR 5:</label>
+                            <input type="number" id="capacidad-gr5" value="27000" min="0" step="1">
+                        </div>
+                        <div class="capacidad-item">
+                            <label for="capacidad-gr6">GR 6:</label>
+                            <input type="number" id="capacidad-gr6" value="27000" min="0" step="1">
+                        </div>
+                    </div>
+
+                    <button type="button" id="actualizar-capacidades" class="config-section-button">
+                        <i class="fas fa-sync-alt" style="margin-right: 8px;"></i>
+                        Actualizar Capacidades
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Umbrales Críticos -->
+        <div class="accordion-item" id="accordion-umbrales">
+            <div class="accordion-header">
+                <h3><i class="fas fa-exclamation-triangle" style="margin-right: 10px;"></i>Umbrales Críticos</h3>
+                <span class="accordion-icon"><i class="fas fa-chevron-down"></i></span>
+            </div>
+            <div class="accordion-content">
+                <div class="config-section">
+                    <div class="config-columns">
+                        <div>
+                            <label for="umbral-bajo">Umbral Bajo (Tanques GR 1-6, %):</label>
+                            <input type="number" id="umbral-bajo" name="umbral-bajo" value="25" placeholder="Ej: 25">
+                            <small>Porcentaje mínimo antes de alerta</small>
+                        </div>
+                        <div>
+                            <label for="umbral-alto">Umbral Alto (Tanques GR 1-6, %):</label>
+                            <input type="number" id="umbral-alto" name="umbral-alto" value="95" placeholder="Ej: 95">
+                            <small>Porcentaje máximo antes de alerta</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botón de Guardar General -->
+        <div class="save-config-container">
+            <button type="button" id="guardar-config-global" class="config-section-button">
+                <i class="fas fa-save" style="margin-right: 8px;"></i>
+                Guardar Configuración
+            </button>
+            <div class="save-status" id="save-status"></div>
+        </div>
+
+    </div>
+
+    <!-- Contenedor de tanques -->
+    <div class="container" id="tanks-container"></div>
+
+    <!-- Contenedor de logs -->
+    <div class="log-container">
+        <h2>Registro de Logs</h2>
+        <div class="log-controls">
+            <button id="clear-logs-button">Limpiar Logs</button>
+            <button id="export-logs-button">Exportar Logs</button>
+        </div>
+        <pre id="log-output"></pre>
+    </div>
+
+    <!-- Notificación de nivel crítico -->
+    <div class="notification" id="notification">
+        ¡Atención! Nivel de diesel crítico.
+    </div>
+
+    <!-- Contenedor de la gráfica -->
+    <canvas id="consumoChart" width="400" height="200"></canvas>
+
+    <!-- Contenedor para los datos totales -->
+    <div class="total-container" id="total-info">
+        <h2>Datos Totales del Sistema</h2>
+        <div class="total-data">
+            <div><strong>Total Litros:</strong> <span id="total-litros">0.00</span></div>
+            <div><strong>Total Horas:</strong> <span id="total-horas">0.00</span></div>
+            <div><strong>Total Capacidad:</strong> <span id="total-capacidad">0</span> litros</div>
+            <div><strong>Total Porcentaje:</strong> <span id="total-porcentaje">0.00</span>%</div>
+        </div>
+    </div>
+
+    <script>
+        // ============================
+        // MÓDULO PRINCIPAL CORREGIDO
+        // ============================
+        
+        // Módulo para manejar acordeones
+        const AccordionManager = (function() {
+            function init() {
+                const accordionHeaders = document.querySelectorAll('.accordion-header');
+                
+                accordionHeaders.forEach(header => {
+                    header.addEventListener('click', function() {
+                        const accordionItem = this.parentElement;
+                        const accordionContent = this.nextElementSibling;
+                        const accordionIcon = this.querySelector('.accordion-icon');
+                        
+                        // Alternar estado actual
+                        if (accordionContent.classList.contains('active')) {
+                            accordionContent.classList.remove('active');
+                            accordionItem.classList.remove('active');
+                            accordionIcon.classList.remove('rotated');
+                        } else {
+                            accordionContent.classList.add('active');
+                            accordionItem.classList.add('active');
+                            accordionIcon.classList.add('rotated');
+                        }
+                    });
+                });
+                
+                // Abrir primera sección por defecto
+                const firstAccordion = document.querySelector('.accordion-item');
+                if (firstAccordion) {
+                    firstAccordion.querySelector('.accordion-content').classList.add('active');
+                    firstAccordion.classList.add('active');
+                    firstAccordion.querySelector('.accordion-icon').classList.add('rotated');
+                }
+            }
+            
+            return {
+                init
+            };
+        })();
+
+        // Módulo principal de la aplicación - SIMPLIFICADO Y CORREGIDO
+        const DieselSimulator = (function() {
+            // Datos iniciales
+            let capacidades = [27000, 27000, 27000, 27000, 27000, 27000];
+            let nivelesActuales = [5000, 5000, 5000, 5000, 5000, 5000]; // Valores iniciales para pruebas
+            let nivelesOriginales = [...nivelesActuales];
+            let consumos = [140, 140, 140, 140, 140, 140];
+            let umbralBajo = 25;
+            let umbralAlto = 95;
+            let pichanchaActiva = false;
+            let litrosPichancha = 2500;
+
+            // Variables de control
+            const logs = [];
+            let consumoChart;
+            let updateTimeout = null;
+
+            // Inicializar la aplicación
+            function init() {
+                console.log("Inicializando DieselSimulator...");
+                loadData();
+                setupChart();
+                setupEventListeners();
+                inicializarInterfaz();
+                updateTanks();
+                sincronizarConsumosIndividuales();
+                sincronizarCapacidadesIndividuales();
+                
+                console.log("DieselSimulator inicializado correctamente");
+            }
+
+            // Configurar el gráfico
+            function setupChart() {
+                console.log("Configurando gráfico...");
+                const ctx = document.getElementById('consumoChart').getContext('2d');
+                consumoChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: 'Consumo de Diesel (L)',
+                            data: [],
+                            borderColor: '#007bff',
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            x: {
+                                display: true,
+                                title: {
+                                    display: true,
+                                    text: 'Tiempo (s)'
+                                }
+                            },
+                            y: {
+                                display: true,
+                                title: {
+                                    display: true,
+                                    text: 'Litros'
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Configurar event listeners
+            function setupEventListeners() {
+                console.log("Configurando event listeners...");
+                
+                // Tema
+                document.getElementById('theme-toggle').addEventListener('change', toggleTheme);
+                
+                // Logs
+                document.getElementById('clear-logs-button').addEventListener('click', limpiarLogs);
+                document.getElementById('export-logs-button').addEventListener('click', exportarLogs);
+                
+                // Pipa
+                document.getElementById('distribuir-pipa').addEventListener('click', distribuirPipa);
+                
+                // Pichancha
+                document.getElementById('pichancha-toggle').addEventListener('change', togglePichancha);
+                document.getElementById('pichancha-litros').addEventListener('input', function() {
+                    actualizarDescripcionPichancha();
+                    litrosPichancha = parseFloat(this.value);
+                    saveData();
+                });
+                
+                // Consumos
+                document.getElementById('actualizar-consumos').addEventListener('click', function() {
+                    actualizarConsumosDesdeIndividuales();
+                });
+                
+                // Capacidades
+                document.getElementById('actualizar-capacidades').addEventListener('click', function() {
+                    actualizarCapacidadesDesdeIndividuales();
+                });
+                
+                // Botón de guardar global
+                document.getElementById('guardar-config-global').addEventListener('click', handleGlobalSave);
+                
+                // Distribución
+                setupDistributionEventListeners();
+                
+                // Inicializar acordeones
+                AccordionManager.init();
+                
+                console.log("Event listeners configurados correctamente");
+            }
+
+            // Configurar event listeners para distribución
+            function setupDistributionEventListeners() {
+                // Distribución proporcional
+                document.getElementById('distribucion-proporcional').addEventListener('change', function() {
+                    const totalPipa = parseFloat(document.getElementById('pipa-total').value);
+                    const vistaPrevia = document.getElementById('vista-previa-distribucion');
+                    const distribucionManual = document.getElementById('distribucion-manual');
+                    const vistaPreviaManual = document.getElementById('vista-previa-manual');
+                    
+                    if (this.checked) {
+                        distribucionManual.checked = false;
+                        vistaPreviaManual.style.display = 'none';
+                        
+                        if (!isNaN(totalPipa) && totalPipa > 0) {
+                            const tanquesSeleccionados = obtenerTanquesSeleccionados();
+                            
+                            if (tanquesSeleccionados.length > 0) {
+                                const distribucion = distribuirProporcional(totalPipa, tanquesSeleccionados);
+                                mostrarVistaPreviaDistribucion(distribucion);
+                            } else {
+                                vistaPrevia.style.display = 'none';
+                            }
+                        }
+                    } else {
+                        vistaPrevia.style.display = 'none';
+                    }
+                });
+
+                // Distribución manual
+                document.getElementById('distribucion-manual').addEventListener('change', function() {
+                    const distribucionProporcional = document.getElementById('distribucion-proporcional');
+                    const vistaPrevia = document.getElementById('vista-previa-distribucion');
+                    const vistaPreviaManual = document.getElementById('vista-previa-manual');
+                    
+                    if (this.checked) {
+                        distribucionProporcional.checked = false;
+                        vistaPrevia.style.display = 'none';
+                        
+                        const resultado = calcularDistribucionManual();
+                        mostrarVistaPreviaManual(resultado.distribucion, resultado.totalDistribuido);
+                    } else {
+                        vistaPreviaManual.style.display = 'none';
+                    }
+                });
+
+                // Actualizar vista previa manual cuando cambian los inputs
+                for (let i = 1; i <= 6; i++) {
+                    document.getElementById(`dist-gr${i}`).addEventListener('input', function() {
+                        if (document.getElementById('distribucion-manual').checked) {
+                            const resultado = calcularDistribucionManual();
+                            mostrarVistaPreviaManual(resultado.distribucion, resultado.totalDistribuido);
+                        }
+                    });
+                }
+
+                // Actualizar vista previa cuando cambia el total de la pipa
+                document.getElementById('pipa-total').addEventListener('input', function() {
+                    if (document.getElementById('distribucion-proporcional').checked) {
+                        const totalPipa = parseFloat(this.value);
+                        const tanquesSeleccionados = obtenerTanquesSeleccionados();
+                        
+                        if (!isNaN(totalPipa) && totalPipa > 0 && tanquesSeleccionados.length > 0) {
+                            const distribucion = distribuirProporcional(totalPipa, tanquesSeleccionados);
+                            mostrarVistaPreviaDistribucion(distribucion);
+                        }
+                    } else if (document.getElementById('distribucion-manual').checked) {
+                        const resultado = calcularDistribucionManual();
+                        mostrarVistaPreviaManual(resultado.distribucion, resultado.totalDistribuido);
+                    }
+                });
+
+                // Actualizar vista previa proporcional cuando cambian los tanques seleccionados
+                for (let i = 1; i <= 6; i++) {
+                    document.getElementById(`tanque-gr${i}`).addEventListener('change', function() {
+                        if (document.getElementById('distribucion-proporcional').checked) {
+                            const totalPipa = parseFloat(document.getElementById('pipa-total').value);
+                            const tanquesSeleccionados = obtenerTanquesSeleccionados();
+                            
+                            if (!isNaN(totalPipa) && totalPipa > 0 && tanquesSeleccionados.length > 0) {
+                                const distribucion = distribuirProporcional(totalPipa, tanquesSeleccionados);
+                                mostrarVistaPreviaDistribucion(distribucion);
+                            } else {
+                                document.getElementById('vista-previa-distribucion').style.display = 'none';
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Función para distribuir proporcionalmente
+            function distribuirProporcional(totalPipa, tanquesSeleccionados) {
+                const distribucion = [];
+                let capacidadTotalDisponible = 0;
+                
+                tanquesSeleccionados.forEach(index => {
+                    capacidadTotalDisponible += capacidades[index] - nivelesActuales[index];
+                });
+                
+                if (capacidadTotalDisponible <= 0) {
+                    const litrosPorTanque = totalPipa / tanquesSeleccionados.length;
+                    return tanquesSeleccionados.map(index => ({
+                        tanque: index,
+                        litros: litrosPorTanque,
+                        porcentaje: ((nivelesActuales[index] + litrosPorTanque) / capacidades[index]) * 100
+                    }));
+                }
+                
+                return tanquesSeleccionados.map(index => {
+                    const capacidadDisponible = capacidades[index] - nivelesActuales[index];
+                    const proporcion = capacidadDisponible / capacidadTotalDisponible;
+                    const litros = Math.min(totalPipa * proporcion, capacidadDisponible);
+                    
+                    return {
+                        tanque: index,
+                        litros: litros,
+                        porcentaje: ((nivelesActuales[index] + litros) / capacidades[index]) * 100
+                    };
+                });
+            }
+
+            // Nueva función para guardado global
+            function handleGlobalSave() {
+                const saveStatus = document.getElementById('save-status');
+                
+                try {
+                    // Validar y guardar todas las configuraciones
+                    const nuevoUmbralBajo = parseFloat(document.getElementById('umbral-bajo').value);
+                    const nuevoUmbralAlto = parseFloat(document.getElementById('umbral-alto').value);
+                    
+                    // Validaciones
+                    if (isNaN(nuevoUmbralBajo) || nuevoUmbralBajo < 0 || nuevoUmbralBajo > 100) {
+                        throw new Error("Umbral bajo debe ser entre 0 y 100");
+                    }
+                    
+                    if (isNaN(nuevoUmbralAlto) || nuevoUmbralAlto < 0 || nuevoUmbralAlto > 100) {
+                        throw new Error("Umbral alto debe ser entre 0 y 100");
+                    }
+                    
+                    // Actualizar configuración
+                    umbralBajo = nuevoUmbralBajo;
+                    umbralAlto = nuevoUmbralAlto;
+                    
+                    // Guardar datos
+                    saveData();
+                    
+                    // Mostrar confirmación
+                    saveStatus.textContent = "✓ Configuración guardada correctamente";
+                    saveStatus.className = "save-status success show";
+                    
+                    // Ocultar mensaje después de 3 segundos
+                    setTimeout(() => {
+                        saveStatus.className = "save-status";
+                    }, 3000);
+                    
+                    agregarLog("Configuración global guardada correctamente");
+                    
+                } catch (error) {
+                    saveStatus.textContent = "✗ Error: " + error.message;
+                    saveStatus.className = "save-status error show";
+                    
+                    // Ocultar mensaje después de 5 segundos
+                    setTimeout(() => {
+                        saveStatus.className = "save-status";
+                    }, 5000);
+                }
+            }
+
+            // Función para cambiar entre modo oscuro y claro
+            function toggleTheme() {
+                const body = document.body;
+                const themeToggle = document.getElementById('theme-toggle');
+                const themeLabel = document.getElementById('theme-label');
+                
+                if (body.classList.contains('light-mode')) {
+                    body.classList.remove('light-mode');
+                    localStorage.setItem('theme', 'dark');
+                    themeLabel.textContent = 'Modo Oscuro';
+                    themeToggle.checked = false;
+                } else {
+                    body.classList.add('light-mode');
+                    localStorage.setItem('theme', 'light');
+                    themeLabel.textContent = 'Modo Claro';
+                    themeToggle.checked = true;
+                }
+            }
+
+            // Función para guardar datos en localStorage
+            function saveData() {
+                localStorage.setItem('nivelesActuales', JSON.stringify(nivelesActuales));
+                localStorage.setItem('nivelesOriginales', JSON.stringify(nivelesOriginales));
+                localStorage.setItem('capacidades', JSON.stringify(capacidades));
+                localStorage.setItem('consumos', JSON.stringify(consumos));
+                localStorage.setItem('umbralBajo', umbralBajo);
+                localStorage.setItem('umbralAlto', umbralAlto);
+                localStorage.setItem('pichanchaActiva', pichanchaActiva);
+                localStorage.setItem('litrosPichancha', litrosPichancha);
+            }
+
+            // Función para cargar datos desde localStorage
+            function loadData() {
+                const savedNiveles = localStorage.getItem('nivelesActuales');
+                const savedNivelesOriginales = localStorage.getItem('nivelesOriginales');
+                const savedCapacidades = localStorage.getItem('capacidades');
+                const savedConsumos = localStorage.getItem('consumos');
+                const savedUmbralBajo = localStorage.getItem('umbralBajo');
+                const savedUmbralAlto = localStorage.getItem('umbralAlto');
+                const savedPichanchaActiva = localStorage.getItem('pichanchaActiva');
+                const savedLitrosPichancha = localStorage.getItem('litrosPichancha');
+
+                if (savedNiveles) nivelesActuales = JSON.parse(savedNiveles);
+                if (savedNivelesOriginales) nivelesOriginales = JSON.parse(savedNivelesOriginales);
+                if (savedCapacidades) capacidades = JSON.parse(savedCapacidades);
+                if (savedConsumos) consumos = JSON.parse(savedConsumos);
+                if (savedUmbralBajo) umbralBajo = parseFloat(savedUmbralBajo);
+                if (savedUmbralAlto) umbralAlto = parseFloat(savedUmbralAlto);
+                if (savedPichanchaActiva) pichanchaActiva = JSON.parse(savedPichanchaActiva);
+                if (savedLitrosPichancha) litrosPichancha = parseFloat(savedLitrosPichancha);
+            }
+
+            // Función para agregar logs
+            function agregarLog(mensaje) {
+                const fecha = new Date().toLocaleString();
+                const logEntry = `${fecha}: ${mensaje}`;
+                logs.unshift(logEntry);
+                
+                // Limitar el número de logs para evitar problemas de memoria
+                if (logs.length > 1000) {
+                    logs.pop();
+                }
+                
+                document.getElementById('log-output').textContent = logs.join('\n');
+
+                // Desplazarse automáticamente hacia abajo
+                const logOutput = document.getElementById('log-output');
+                logOutput.scrollTop = logOutput.scrollHeight;
+            }
+
+            // Función para limpiar los logs
+            function limpiarLogs() {
+                logs.length = 0;
+                document.getElementById('log-output').textContent = '';
+                agregarLog("Logs limpiados.");
+            }
+
+            // Función para exportar logs
+            function exportarLogs() {
+                const logsTexto = logs.join('\n');
+                const blob = new Blob([logsTexto], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `logs-tanques-${new Date().toISOString().slice(0, 10)}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                agregarLog("Logs exportados.");
+            }
+
+            // Función para mostrar notificaciones
+            function mostrarNotificacion(mensaje) {
+                const notification = document.getElementById('notification');
+                notification.textContent = mensaje;
+                notification.style.display = 'block';
+                setTimeout(() => {
+                    notification.style.display = 'none';
+                }, 3000);
+            }
+
+            // Función para obtener tanques seleccionados
+            function obtenerTanquesSeleccionados() {
+                const tanquesSeleccionados = [];
+                for (let i = 1; i <= 6; i++) {
+                    if (document.getElementById(`tanque-gr${i}`).checked) {
+                        tanquesSeleccionados.push(i-1);
+                    }
+                }
+                return tanquesSeleccionados;
+            }
+
+            // Función para actualizar el valor de pichancha en la descripción
+            function actualizarDescripcionPichancha() {
+                const pichanchaLitros = parseFloat(document.getElementById('pichancha-litros').value);
+                document.getElementById('pichancha-valor-actual').textContent = pichanchaLitros.toLocaleString();
+            }
+
+            // Función para aplicar/remover pichancha
+            function togglePichancha() {
+                const pichanchaToggle = document.getElementById('pichancha-toggle');
+                const pichanchaStatus = document.getElementById('pichancha-status');
+                const pichanchaLitrosInput = document.getElementById('pichancha-litros');
+                
+                // Obtener el valor actual de los litros de pichancha
+                litrosPichancha = parseFloat(pichanchaLitrosInput.value);
+                
+                if (isNaN(litrosPichancha) || litrosPichancha <= 0) {
+                    alert("Por favor, ingresa un valor válido para los litros de pichancha.");
+                    pichanchaToggle.checked = false;
+                    return;
+                }
+                
+                if (pichanchaToggle.checked && !pichanchaActiva) {
+                    // Guardar niveles actuales como originales antes de aplicar pichancha
+                    nivelesOriginales = [...nivelesActuales];
+                    
+                    // Aplicar pichancha (restar litros de pichancha de todos los tanques)
+                    nivelesActuales = nivelesActuales.map(nivel => Math.max(nivel - litrosPichancha, 0));
+                    
+                    pichanchaActiva = true;
+                    pichanchaStatus.textContent = "Pichancha: ACTIVA";
+                    pichanchaStatus.className = "pichancha-status activo";
+                    
+                    agregarLog(`Pichancha ACTIVADA - Se restaron ${litrosPichancha.toLocaleString()} litros de todos los tanques`);
+                    mostrarNotificacion(`Pichancha activada - ${litrosPichancha.toLocaleString()} litros restados`);
+                } else if (!pichanchaToggle.checked && pichanchaActiva) {
+                    // Restaurar niveles originales
+                    nivelesActuales = [...nivelesOriginales];
+                    
+                    pichanchaActiva = false;
+                    pichanchaStatus.textContent = "Pichancha: INACTIVA";
+                    pichanchaStatus.className = "pichancha-status inactivo";
+                    
+                    agregarLog("Pichancha DESACTIVADA - Se restauraron los niveles originales de los tanques");
+                    mostrarNotificacion("Pichancha desactivada - Niveles restaurados");
+                }
+                
+                // Actualizar la interfaz
+                updateTanks();
+                saveData();
+            }
+
+            // Función para calcular distribución manual
+            function calcularDistribucionManual() {
+                const distribucion = [];
+                let totalDistribuido = 0;
+                
+                // Calcular distribución manual
+                for (let i = 1; i <= 6; i++) {
+                    const inputLitros = document.getElementById(`dist-gr${i}`).value;
+                    const litros = parseFloat(inputLitros);
+                    
+                    if (!isNaN(litros) && litros >= 0) {
+                        const nuevoNivel = Math.min(nivelesActuales[i-1] + litros, capacidades[i-1]);
+                        const porcentaje = (nuevoNivel / capacidades[i-1]) * 100;
+                        
+                        distribucion.push({
+                            tanque: i-1,
+                            litros: litros,
+                            porcentaje: porcentaje
+                        });
+                        totalDistribuido += litros;
+                    }
+                }
+                
+                return {
+                    distribucion: distribucion,
+                    totalDistribuido: totalDistribuido
+                };
+            }
+
+            // Función para mostrar vista previa de distribución proporcional
+            function mostrarVistaPreviaDistribucion(distribucion) {
+                const vistaPrevia = document.getElementById('vista-previa-distribucion');
+                vistaPrevia.innerHTML = '<h4>Vista previa de distribución proporcional:</h4>';
+                
+                distribucion.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'distribucion-item';
+                    div.innerHTML = `
+                        <span>Tanque GR ${item.tanque + 1}:</span>
+                        <span>${item.litros.toFixed(2)} L (${item.porcentaje.toFixed(2)}%)</span>
+                    `;
+                    vistaPrevia.appendChild(div);
+                });
+                
+                vistaPrevia.style.display = 'block';
+            }
+
+            // Función para mostrar vista previa de distribución manual
+            function mostrarVistaPreviaManual(distribucion, totalDistribuido) {
+                const vistaPrevia = document.getElementById('vista-previa-manual');
+                const detallesContainer = document.getElementById('detalles-distribucion-manual');
+                const totalPipa = parseFloat(document.getElementById('pipa-total').value) || 0;
+                
+                // Limpiar contenedor de detalles
+                detallesContainer.innerHTML = '';
+                
+                // Mostrar detalles de cada tanque
+                distribucion.forEach(item => {
+                    if (item.litros > 0) { // Solo mostrar tanques con litros asignados
+                        const div = document.createElement('div');
+                        div.className = 'distribucion-item';
+                        div.innerHTML = `
+                            <span>Tanque GR ${item.tanque + 1}:</span>
+                            <span>${item.litros.toFixed(2)} L (${item.porcentaje.toFixed(2)}%)</span>
+                        `;
+                        detallesContainer.appendChild(div);
+                    }
+                });
+                
+                // Si no hay distribución, mostrar mensaje
+                if (distribucion.filter(item => item.litros > 0).length === 0) {
+                    const div = document.createElement('div');
+                    div.className = 'distribucion-item';
+                    div.innerHTML = `<span style="color: #888;">No hay litros asignados</span>`;
+                    detallesContainer.appendChild(div);
+                }
+                
+                // Actualizar total manual con color según el límite
+                const totalManualElement = document.getElementById('total-manual');
+                const limitePipaElement = document.getElementById('limite-pipa');
+                const advertenciaElement = document.getElementById('advertencia-manual');
+                
+                // Actualizar límite de pipa
+                limitePipaElement.textContent = `${totalPipa.toLocaleString()} L`;
+                
+                // ✅ PREVENCIÓN DE ERRORES: Actualizar total manual con color según el límite
+                if (totalDistribuido > totalPipa) {
+                    totalManualElement.textContent = `${totalDistribuido.toLocaleString()} L`;
+                    totalManualElement.className = 'excedido';
+                    advertenciaElement.innerHTML = `⚠️ <strong>EXCEDIDO:</strong> Has superado el límite de la pipa por ${(totalDistribuido - totalPipa).toLocaleString()} L. Debes modificar la cantidad de la pipa o reducir la distribución.`;
+                } else {
+                    totalManualElement.textContent = `${totalDistribuido.toLocaleString()} L`;
+                    totalManualElement.className = 'dentro-limite';
+                    if (totalDistribuido > 0) {
+                        advertenciaElement.innerHTML = `✅ Distribución dentro del límite. Quedan ${(totalPipa - totalDistribuido).toLocaleString()} L disponibles.`;
+                    } else {
+                        advertenciaElement.innerHTML = '';
+                    }
+                }
+                
+                vistaPrevia.style.display = 'block';
+            }
+
+            // Función para distribuir el contenido de una pipa entre los tanques seleccionados
+            function distribuirPipa() {
+                const totalPipa = parseFloat(document.getElementById('pipa-total').value);
+                const distribucionProporcional = document.getElementById('distribucion-proporcional').checked;
+                const distribucionManual = document.getElementById('distribucion-manual').checked;
+                
+                if (isNaN(totalPipa) || totalPipa <= 0) {
+                    alert("Por favor, ingresa un valor válido para la cantidad total de la pipa.");
+                    return;
+                }
+                
+                // Obtener los tanques seleccionados
+                const tanquesSeleccionados = obtenerTanquesSeleccionados();
+                
+                if (distribucionProporcional && tanquesSeleccionados.length === 0) {
+                    alert("Por favor, selecciona al menos un tanque para la distribución proporcional.");
+                    return;
+                }
+                
+                let distribucion;
+                let totalDistribuido = 0;
+                
+                if (distribucionManual) {
+                    // Distribución manual según valores ingresados
+                    const resultado = calcularDistribucionManual();
+                    distribucion = resultado.distribucion;
+                    totalDistribuido = resultado.totalDistribuido;
+                    
+                    // ✅ PREVENCIÓN DE ERRORES: Verificar que la suma no exceda el total de la pipa
+                    if (totalDistribuido > totalPipa) {
+                        alert(`❌ NO ES POSIBLE DISTRIBUIR\n\nLa suma de los litros distribuidos (${totalDistribuido.toLocaleString()} L) excede el total de la pipa (${totalPipa.toLocaleString()} L).\n\nDebes modificar la cantidad de la pipa o reducir la distribución.`);
+                        return;
+                    }
+                    
+                    // ✅ PREVENCIÓN DE ERRORES: Verificar que se haya distribuido algo
+                    if (totalDistribuido === 0) {
+                        alert("Por favor, ingresa al menos un valor mayor a 0 en alguno de los tanques.");
+                        return;
+                    }
+                    
+                    // ✅ CONFIRMACIÓN CON RESUMEN: Preguntar confirmación con detalles
+                    const detallesConfirmacion = distribucion
+                        .filter(item => item.litros > 0)
+                        .map(item => `  • GR ${item.tanque + 1}: ${item.litros.toLocaleString()} L (${item.porcentaje.toFixed(1)}%)`)
+                        .join('\n');
+                    
+                    if (!confirm(`¿Está seguro de aplicar esta distribución manual?\n\nDETALLES:\n${detallesConfirmacion}\n\nTotal a distribuir: ${totalDistribuido.toLocaleString()} L\nLímite de pipa: ${totalPipa.toLocaleString()} L`)) {
+                        return;
+                    }
+                    
+                    // Aplicar distribución
+                    distribucion.forEach(item => {
+                        nivelesActuales[item.tanque] = Math.min(nivelesActuales[item.tanque] + item.litros, capacidades[item.tanque]);
+                    });
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales = [...nivelesActuales];
+                    }
+                    
+                    agregarLog(`Distribuidos ${totalDistribuido.toLocaleString()} litros de pipa manualmente entre los tanques (Límite: ${totalPipa.toLocaleString()} L)`);
+                }
+                else if (distribucionProporcional) {
+                    // Distribución proporcional según capacidad disponible
+                    distribucion = distribuirProporcional(totalPipa, tanquesSeleccionados);
+                    
+                    // ✅ CONFIRMACIÓN CON RESUMEN: Preguntar confirmación
+                    const detallesConfirmacion = distribucion
+                        .map(item => `  • GR ${item.tanque + 1}: ${item.litros.toFixed(2)} L (${item.porcentaje.toFixed(1)}%)`)
+                        .join('\n');
+                    
+                    if (!confirm(`¿Está seguro de aplicar esta distribución proporcional?\n\nDETALLES:\n${detallesConfirmacion}\n\nTotal a distribuir: ${totalPipa.toLocaleString()} L`)) {
+                        return;
+                    }
+                    
+                    // Aplicar distribución
+                    distribucion.forEach(item => {
+                        nivelesActuales[item.tanque] = Math.min(nivelesActuales[item.tanque] + item.litros, capacidades[item.tanque]);
+                    });
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales = [...nivelesActuales];
+                    }
+                    
+                    agregarLog(`Distribuidos ${totalPipa.toLocaleString()} litros de pipa proporcionalmente entre ${tanquesSeleccionados.length} tanques`);
+                } else {
+                    // Distribución equitativa
+                    const litrosPorTanque = totalPipa / tanquesSeleccionados.length;
+                    
+                    // ✅ CONFIRMACIÓN CON RESUMEN: Preguntar confirmación
+                    if (!confirm(`¿Está seguro de aplicar distribución equitativa?\n\nCada tanque recibirá: ${litrosPorTanque.toFixed(2)} L\nTotal a distribuir: ${totalPipa.toLocaleString()} L`)) {
+                        return;
+                    }
+                    
+                    // Distribuir la pipa entre los tanques seleccionados
+                    tanquesSeleccionados.forEach(index => {
+                        nivelesActuales[index] = Math.min(nivelesActuales[index] + litrosPorTanque, capacidades[index]);
+                    });
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales = [...nivelesActuales];
+                    }
+                    
+                    agregarLog(`Distribuidos ${totalPipa.toLocaleString()} litros de pipa equitativamente entre ${tanquesSeleccionados.length} tanques (${litrosPorTanque.toFixed(2)} litros por tanque)`);
+                }
+                
+                // Limpiar los inputs de distribución manual después de aplicar
+                if (distribucionManual) {
+                    for (let i = 1; i <= 6; i++) {
+                        document.getElementById(`dist-gr${i}`).value = '';
+                    }
+                    // Ocultar vista previa
+                    document.getElementById('vista-previa-manual').style.display = 'none';
+                }
+                
+                updateTanks();
+            }
+
+            // Función para crear un tanque
+            function createTank(index, nivel, horas, porcentaje) {
+                const tankSection = document.createElement('div');
+                tankSection.classList.add('tank-section');
+
+                // Información visual del tanque
+                const tankVisual = document.createElement('div');
+                tankVisual.classList.add('tank-visual');
+
+                const label = document.createElement('div');
+                label.classList.add('tank-label');
+                label.textContent = `Tanque GR ${index + 1}`;
+                tankVisual.appendChild(label);
+
+                const container = document.createElement('div');
+                container.classList.add('tank-container');
+
+                const level = document.createElement('div');
+                level.classList.add('tank-level');
+                level.style.height = `${porcentaje}%`;
+
+                // Determinar el color del nivel
+                const umbralCriticoBajo = umbralBajo;
+                const umbralCriticoAlto = umbralAlto;
+
+                if (porcentaje < umbralCriticoBajo || porcentaje > umbralCriticoAlto) {
+                    level.classList.add('critical');
+                } else {
+                    level.classList.add('stopped');
+                }
+                container.appendChild(level);
+
+                // Agregar el porcentaje en el centro del tanque
+                const percentageText = document.createElement('div');
+                percentageText.classList.add('percentage-text');
+                percentageText.textContent = `${porcentaje.toFixed(2)}%`;
+                container.appendChild(percentageText);
+
+                // Calcular los centímetros de líquido
+                const cmLiquido = (nivel / 420).toFixed(2);
+
+                const info = document.createElement('div');
+                info.classList.add('tank-info');
+                info.innerHTML = `
+                    <div>Volumen: ${nivel.toFixed(2)} L</div>
+                    <div>Altura: ${cmLiquido} cm</div>
+                    <div>Autonomia: ${horas.toFixed(2)} Hs</div>
+                    <div>Capacidad: ${capacidades[index]} L</div>
+                `;
+                tankVisual.appendChild(container);
+                tankVisual.appendChild(info);
+
+                // Controles del tanque
+                const tankControls = document.createElement('div');
+                tankControls.classList.add('tank-controls');
+                
+                const controlsHeader = document.createElement('div');
+                controlsHeader.classList.add('tank-controls-header');
+                controlsHeader.innerHTML = `
+                    <span>Controles del Tanque GR ${index + 1}</span>
+                    <span class="tank-controls-icon"><i class="fas fa-chevron-down"></i></span>
+                `;
+                
+                const controlsContent = document.createElement('div');
+                controlsContent.classList.add('tank-controls-content');
+                
+                // Input para reiniciar el nivel del tanque
+                const resetInput = document.createElement('div');
+                resetInput.classList.add('tank-input-group');
+                resetInput.innerHTML = `
+                    <input type="number" id="reset-input-${index}" placeholder="Litros de diesel">
+                    <button class="tank-button" data-action="reset" data-tank="${index}">Ingresar</button>
+                `;
+                controlsContent.appendChild(resetInput);
+
+                // Input para configurar la capacidad en cm
+                const cmInput = document.createElement('div');
+                cmInput.classList.add('tank-input-group');
+                cmInput.innerHTML = `
+                    <input type="number" id="cm-input-${index}" placeholder="Capacidad de tanque en cm">
+                    <button class="tank-button" data-action="capacity-cm" data-tank="${index}">Configurar en cm</button>
+                `;
+                controlsContent.appendChild(cmInput);
+
+                // Input para agregar litros al tanque
+                const addInput = document.createElement('div');
+                addInput.classList.add('tank-input-group');
+                addInput.innerHTML = `
+                    <input type="number" id="add-input-${index}" placeholder="Suministro de diesel en litros">
+                    <button class="tank-button" data-action="add" data-tank="${index}">Agregar</button>
+                `;
+                controlsContent.appendChild(addInput);
+
+                // Input para consumir horas
+                const consumeInput = document.createElement('div');
+                consumeInput.classList.add('tank-input-group');
+                consumeInput.innerHTML = `
+                    <input type="number" id="consume-input-${index}" placeholder="Horas consumidas">
+                    <button class="tank-button" data-action="consume" data-tank="${index}">Consumir</button>
+                `;
+                controlsContent.appendChild(consumeInput);
+
+                // Input para configurar litros en cm
+                const cmToLitersInput = document.createElement('div');
+                cmToLitersInput.classList.add('tank-input-group');
+                cmToLitersInput.innerHTML = `
+                    <input type="number" id="cm-to-liters-input-${index}" placeholder="Litros de diesel en cm">
+                    <button class="tank-button" data-action="liters-cm" data-tank="${index}">Configurar en cm</button>
+                `;
+                controlsContent.appendChild(cmToLitersInput);
+
+                // Input para ingresar diesel en horas
+                const addHoursInput = document.createElement('div');
+                addHoursInput.classList.add('tank-input-group');
+                addHoursInput.innerHTML = `
+                    <input type="number" id="add-hours-input-${index}" placeholder="Ingresar diesel en horas">
+                    <button class="tank-button" data-action="add-hours" data-tank="${index}">Agregar Horas</button>
+                `;
+                controlsContent.appendChild(addHoursInput);
+
+                // Event listener para el acordeón
+                controlsHeader.addEventListener('click', function() {
+                    const icon = this.querySelector('.tank-controls-icon');
+                    if (controlsContent.classList.contains('active')) {
+                        controlsContent.classList.remove('active');
+                        icon.classList.remove('rotated');
+                    } else {
+                        controlsContent.classList.add('active');
+                        icon.classList.add('rotated');
+                    }
+                });
+
+                tankControls.appendChild(controlsHeader);
+                tankControls.appendChild(controlsContent);
+                
+                // Agregar ambos elementos a la sección del tanque
+                tankSection.appendChild(tankVisual);
+                tankSection.appendChild(tankControls);
+
+                return tankSection;
+            }
+
+            // Función para actualizar los tanques
+            function updateTanks() {
+                // Cancelar actualización pendiente si existe
+                if (updateTimeout) {
+                    clearTimeout(updateTimeout);
+                }
+                
+                // Programar nueva actualización
+                updateTimeout = setTimeout(() => {
+                    const tanksContainer = document.getElementById('tanks-container');
+                    tanksContainer.innerHTML = '';
+
+                    nivelesActuales.forEach((nivel, index) => {
+                        let horas = (nivel / consumos[index]);
+                        const porcentaje = ((nivel / capacidades[index]) * 100);
+                        const tank = createTank(index, nivel, horas, porcentaje);
+                        tanksContainer.appendChild(tank);
+
+                        // Mostrar notificación si el nivel es crítico
+                        const umbralCriticoBajo = umbralBajo;
+                        const umbralCriticoAlto = umbralAlto;
+                        if (porcentaje < umbralCriticoBajo || porcentaje > umbralCriticoAlto) {
+                            mostrarNotificacion(`¡Atención! Tanque GR ${index + 1} tiene un nivel crítico (${porcentaje.toFixed(2)}%).`);
+                        }
+                    });
+
+                    // Configurar event listeners para los botones de controles
+                    setupTankControlListeners();
+
+                    // Actualizar información total
+                    const totalLitros = nivelesActuales.reduce((acc, nivel) => acc + nivel, 0);
+                    const totalConsumo = consumos.reduce((acc, consumo) => acc + consumo, 0);
+                    const totalHoras = (totalLitros / totalConsumo);
+                    const totalCapacidad = capacidades.reduce((acc, capacidad) => acc + capacidad, 0);
+                    const totalPorcentaje = ((totalLitros / totalCapacidad) * 100);
+
+                    // Mostrar datos totales en el nuevo contenedor
+                    document.getElementById('total-litros').textContent = totalLitros.toFixed(2);
+                    document.getElementById('total-horas').textContent = totalHoras.toFixed(2);
+                    document.getElementById('total-capacidad').textContent = totalCapacidad;
+                    document.getElementById('total-porcentaje').textContent = totalPorcentaje.toFixed(2);
+
+                    // Actualizar gráfico
+                    const tiempoActual = new Date().toLocaleTimeString();
+                    consumoChart.data.labels.push(tiempoActual);
+                    consumoChart.data.datasets[0].data.push(totalLitros);
+                    
+                    // Limitar el número de puntos en el gráfico para mejor rendimiento
+                    if (consumoChart.data.labels.length > 20) {
+                        consumoChart.data.labels.shift();
+                        consumoChart.data.datasets[0].data.shift();
+                    }
+                    
+                    consumoChart.update();
+
+                    // Guardar datos
+                    saveData();
+                }, 100);
+            }
+
+            // Configurar event listeners para los controles de tanques
+            function setupTankControlListeners() {
+                const tankButtons = document.querySelectorAll('.tank-button[data-action]');
+                
+                tankButtons.forEach(button => {
+                    button.addEventListener('click', function() {
+                        const action = this.getAttribute('data-action');
+                        const tankIndex = parseInt(this.getAttribute('data-tank'));
+                        
+                        switch(action) {
+                            case 'reset':
+                                resetTank(tankIndex);
+                                break;
+                            case 'capacity-cm':
+                                setCapacityCm(tankIndex);
+                                break;
+                            case 'add':
+                                addToTank(tankIndex);
+                                break;
+                            case 'consume':
+                                consumeHours(tankIndex);
+                                break;
+                            case 'liters-cm':
+                                setLitersFromCm(tankIndex);
+                                break;
+                            case 'add-hours':
+                                addHoursToTank(tankIndex);
+                                break;
+                        }
+                    });
+                });
+            }
+
+            // Función para configurar la capacidad desde cm
+            function setCapacityCm(index) {
+                const input = document.getElementById(`cm-input-${index}`);
+                const capacidadCm = parseFloat(input.value);
+                if (!isNaN(capacidadCm) && capacidadCm > 0) {
+                    capacidades[index] = capacidadCm * 420;
+                    agregarLog(`Capacidad del Tanque ${index + 1} configurada a ${capacidadCm} cm (${capacidades[index]} litros)`);
+                    updateTanks();
+                } else {
+                    alert("Por favor, ingresa un valor válido para la capacidad en cm.");
+                }
+            }
+
+            // Función para reiniciar un tanque
+            function resetTank(index) {
+                const input = document.getElementById(`reset-input-${index}`);
+                const newLevel = parseFloat(input.value);
+                if (!isNaN(newLevel) && newLevel >= 0 && newLevel <= capacidades[index]) {
+                    nivelesActuales[index] = newLevel;
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales[index] = newLevel;
+                    }
+                    
+                    agregarLog(`Tanque ${index + 1} reiniciado a ${newLevel} litros`);
+                    updateTanks();
+                } else {
+                    alert(`Por favor, ingresa un valor válido (entre 0 y ${capacidades[index]} litros).`);
+                }
+            }
+
+            // Función para agregar litros a un tanque
+            function addToTank(index) {
+                const input = document.getElementById(`add-input-${index}`);
+                const litrosAAgregar = parseFloat(input.value);
+                if (!isNaN(litrosAAgregar) && litrosAAgregar >= 0) {
+                    const nuevoNivel = Math.min(nivelesActuales[index] + litrosAAgregar, capacidades[index]);
+                    nivelesActuales[index] = nuevoNivel;
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales[index] = nuevoNivel;
+                    }
+                    
+                    agregarLog(`Agregados ${litrosAAgregar} litros al Tanque ${index + 1}`);
+                    updateTanks();
+                } else {
+                    alert("Por favor, ingresa un valor válido.");
+                }
+            }
+
+            // Función para consumir horas manualmente
+            function consumeHours(index) {
+                const input = document.getElementById(`consume-input-${index}`);
+                const horasConsumidas = parseFloat(input.value);
+                if (!isNaN(horasConsumidas) && horasConsumidas >= 0) {
+                    const litrosConsumidos = horasConsumidas * consumos[index];
+                    nivelesActuales[index] = Math.max(nivelesActuales[index] - litrosConsumidos, 0);
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales[index] = Math.max(nivelesOriginales[index] - litrosConsumidos, 0);
+                    }
+                    
+                    agregarLog(`Consumidas ${horasConsumidas} horas en Tanque ${index + 1}`);
+                    updateTanks();
+                } else {
+                    alert("Por favor, ingresa un valor válido.");
+                }
+            }
+
+            // Función para agregar diesel en horas a un tanque
+            function addHoursToTank(index) {
+                const input = document.getElementById(`add-hours-input-${index}`);
+                const horasAAgregar = parseFloat(input.value);
+                
+                if (!isNaN(horasAAgregar) && horasAAgregar >= 0) {
+                    const litrosAAgregar = horasAAgregar * consumos[index];
+                    const nuevoNivel = Math.min(nivelesActuales[index] + litrosAAgregar, capacidades[index]);
+                    nivelesActuales[index] = nuevoNivel;
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales[index] = nuevoNivel;
+                    }
+                    
+                    agregarLog(`Agregadas ${horasAAgregar} horas (${litrosAAgregar.toFixed(2)} litros) al Tanque ${index + 1}`);
+                    updateTanks();
+                } else {
+                    alert("Por favor, ingresa un valor válido para las horas.");
+                }
+            }
+
+            // Función para configurar litros desde cm
+            function setLitersFromCm(index) {
+                const input = document.getElementById(`cm-to-liters-input-${index}`);
+                const cmValue = parseFloat(input.value);
+                if (!isNaN(cmValue) && cmValue >= 0) {
+                    const litros = cmValue * 420;
+                    nivelesActuales[index] = litros;
+                    
+                    // Si la pichancha está activa, actualizar también los niveles originales
+                    if (pichanchaActiva) {
+                        nivelesOriginales[index] = litros;
+                    }
+                    
+                    agregarLog(`Nivel del Tanque ${index + 1} configurado a ${litros.toFixed(2)} litros (${cmValue} cm)`);
+                    updateTanks();
+                } else {
+                    alert("Por favor, ingresa un valor válido para los centímetros.");
+                }
+            }
+
+            // Función para actualizar consumos desde los inputs individuales
+            function actualizarConsumosDesdeIndividuales() {
+                const nuevosConsumos = [];
+                
+                // Leer consumos individuales
+                for (let i = 1; i <= 6; i++) {
+                    const consumo = parseFloat(document.getElementById(`consumo-gr${i}`).value);
+                    if (!isNaN(consumo) && consumo >= 0) {
+                        nuevosConsumos.push(consumo);
+                    } else {
+                        alert(`Por favor, ingresa un valor válido para el consumo del tanque GR ${i}`);
+                        return;
+                    }
+                }
+                
+                // Actualizar el array de consumos
+                consumos = nuevosConsumos;
+                saveData();
+                updateTanks();
+                agregarLog("Consumos por hora actualizados correctamente");
+                alert('Consumos actualizados correctamente');
+            }
+
+            // Función para actualizar capacidades desde los inputs individuales
+            function actualizarCapacidadesDesdeIndividuales() {
+                const nuevasCapacidades = [];
+                
+                // Leer capacidades individuales
+                for (let i = 1; i <= 6; i++) {
+                    const capacidad = parseFloat(document.getElementById(`capacidad-gr${i}`).value);
+                    if (!isNaN(capacidad) && capacidad >= 0) {
+                        nuevasCapacidades.push(capacidad);
+                    } else {
+                        alert(`Por favor, ingresa un valor válido para la capacidad del tanque GR ${i}`);
+                        return;
+                    }
+                }
+                
+                // Actualizar el array de capacidades
+                capacidades = nuevasCapacidades;
+                saveData();
+                updateTanks();
+                agregarLog("Capacidades de tanques actualizadas correctamente");
+                alert('Capacidades actualizadas correctamente');
+            }
+
+            // Función para sincronizar consumos individuales al cargar
+            function sincronizarConsumosIndividuales() {
+                for (let i = 1; i <= 6; i++) {
+                    document.getElementById(`consumo-gr${i}`).value = consumos[i-1];
+                }
+            }
+
+            // Función para sincronizar capacidades individuales al cargar
+            function sincronizarCapacidadesIndividuales() {
+                for (let i = 1; i <= 6; i++) {
+                    document.getElementById(`capacidad-gr${i}`).value = capacidades[i-1];
+                }
+            }
+
+            // Inicializar la interfaz
+            function inicializarInterfaz() {
+                // Configurar el estado inicial del toggle de pichancha
+                const pichanchaToggle = document.getElementById('pichancha-toggle');
+                const pichanchaStatus = document.getElementById('pichancha-status');
+                const pichanchaLitrosInput = document.getElementById('pichancha-litros');
+                
+                // Establecer el valor de los litros de pichancha
+                pichanchaLitrosInput.value = litrosPichancha;
+                actualizarDescripcionPichancha();
+                
+                if (pichanchaActiva) {
+                    pichanchaToggle.checked = true;
+                    pichanchaStatus.textContent = "Pichancha: ACTIVA";
+                    pichanchaStatus.className = "pichancha-status activo";
+                } else {
+                    pichanchaToggle.checked = false;
+                    pichanchaStatus.textContent = "Pichancha: INACTIVA";
+                    pichanchaStatus.className = "pichancha-status inactivo";
+                }
+                
+                // Configurar umbrales
+                document.getElementById('umbral-bajo').value = umbralBajo;
+                document.getElementById('umbral-alto').value = umbralAlto;
+            }
+
+            // API pública
+            return {
+                init,
+                resetTank,
+                setCapacityCm,
+                addToTank,
+                consumeHours,
+                addHoursToTank,
+                setLitersFromCm
+            };
+        })();
+
+        // Inicializar la aplicación cuando se carga la página
+        window.addEventListener('DOMContentLoaded', function() {
+            DieselSimulator.init();
+            loadTheme();
+        });
+
+        // Cargar el tema guardado al iniciar
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            const themeToggle = document.getElementById('theme-toggle');
+            const themeLabel = document.getElementById('theme-label');
+            
+            if (savedTheme === 'light') {
+                document.body.classList.add('light-mode');
+                themeToggle.checked = true;
+                themeLabel.textContent = 'Modo Claro';
+            } else {
+                document.body.classList.remove('light-mode');
+                themeToggle.checked = false;
+                themeLabel.textContent = 'Modo Oscuro';
+            }
+        }
+    </script>
+</body>
+</html>
